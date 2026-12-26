@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any, Sequence
 
-from .client import DEPTH_RANK, AgentClient, AgentError
+from .client import DEPTH_RANK, AgentClient, AgentError, normalize_email
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -48,6 +48,13 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("id")
     report.add_argument("--format", choices=["pdf", "docx"], default="pdf")
     report.add_argument("--out", help="Destination path.")
+
+    exposure = subparsers.add_parser("exposure", help="Run the free public exposure check.")
+    exposure_commands = exposure.add_subparsers(dest="action")
+    check = exposure_commands.add_parser("check", help="Check one domain.")
+    check.add_argument("domain")
+    check.add_argument("--email", help="Send the PDF report to this address.")
+    check.add_argument("--json", action="store_true", help="Print JSON.")
 
     return parser
 
@@ -151,6 +158,34 @@ def run(argv: Sequence[str], client: AgentClient, output=print) -> int:
         data = client.report(args.id, args.format)
         path.write_bytes(data)
         output(f"Wrote {path} ({len(data)} bytes)")
+        return 0
+    if args.command == "exposure":
+        if args.action != "check":
+            parser.error("usage: merovea-agent exposure check <domain> [--email <address>]")
+        result = client.exposure_check(args.domain, email=args.email)
+        if args.json:
+            output(json.dumps(result, indent=2))
+            return 0
+        report = result.get("report") or {}
+        counts = report.get("counts") or {}
+        output(f"Exposure of {report.get('domain') or args.domain}")
+        output(f"Headline: {str(report.get('headline') or 'unknown').replace('_', ' ')}")
+        output(
+            f"To fix: {counts.get('toFix', 0)}  Unverified: {counts.get('unverified', 0)}"
+            f"  Subdomains: {counts.get('subdomains', 0)}"
+        )
+        if report.get("partial") is True:
+            output("Partial: a public source did not answer, so this is not a full measurement.")
+        fix_first = report.get("fixFirst") or []
+        if fix_first:
+            output("")
+            output("Fix first")
+            for finding in fix_first[:5]:
+                evidence = str(finding.get("evidence") or "").replace("\n", " ").strip()
+                suffix = f": {evidence}" if evidence else ""
+                output(f"- {finding.get('key')}{suffix}")
+        if result.get("emailed") is True and args.email:
+            output(f"\nReport emailed to {normalize_email(args.email) or args.email}.")
         return 0
     parser.print_help()
     return 0

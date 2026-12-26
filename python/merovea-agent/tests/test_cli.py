@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import sys
@@ -10,7 +11,16 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from merovea_agent.cli import run
-from merovea_agent.client import AgentClient, AgentError, Response, UrllibTransport, credentials_path
+from merovea_agent.client import (
+    AgentClient,
+    AgentError,
+    Response,
+    UrllibTransport,
+    credentials_path,
+    normalize_email,
+    solve_challenge,
+    tidy_domain,
+)
 
 
 class FakeTransport:
@@ -212,3 +222,107 @@ class LoginTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+EXPOSURE_CHALLENGE = {
+    "parameters": {
+        "algorithm": "PBKDF2/SHA-256",
+        "cost": 1000,
+        "keyLength": 32,
+        "nonce": "0123456789abcdef0123456789abcdef",
+        "salt": "fedcba9876543210fedcba9876543210",
+        "keyPrefix": "dbcd8b91",
+        "data": {"purpose": "exposure"},
+    },
+    "signature": "a" * 64,
+}
+
+EXPOSURE_REPORT = {
+    "report": {
+        "domain": "example.com",
+        "headline": "to_fix",
+        "partial": False,
+        "counts": {"toFix": 2, "unverified": 1, "subdomains": 3},
+        "fixFirst": [{"key": "tls.certificate_expiry", "evidence": "expires in 9 days"}],
+    },
+    "emailed": True,
+    "subdomains": ["www.example.com"],
+}
+
+
+class ExposureTests(unittest.TestCase):
+    def client(self, directory, transport, output, path=None):
+        return AgentClient(
+            path=path or (Path(directory) / "agent.json"),
+            transport=transport,
+            clock=lambda: 1_000.0,
+            output=output.append,
+        )
+
+    def test_solves_the_challenge_and_checks_anonymously(self):
+        with tempfile.TemporaryDirectory() as directory, mock.patch.dict(
+            "os.environ", {"MEROVEA_API_URL": "https://example.test/api"}
+        ):
+            transport = FakeTransport([(200, EXPOSURE_CHALLENGE), (200, EXPOSURE_REPORT)])
+            output = []
+            code = run(
+                ["exposure", "check", "https://Example.com/", "--email", "Analyst@Example.test"],
+                self.client(directory, transport, output),
+                output.append,
+            )
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                [request["url"] for request in transport.requests],
+                [
+                    "https://example.test/api/captcha/challenge?purpose=exposure",
+                    "https://example.test/api/exposure",
+                ],
+            )
+            self.assertNotIn("authorization", transport.requests[1]["headers"])
+            body = transport.requests[1]["body"]
+            self.assertEqual(body["domain"], "example.com")
+            self.assertEqual(body["email"], "analyst@example.test")
+            payload = json.loads(base64.b64decode(body["captcha"]).decode("utf-8"))
+            self.assertEqual(payload["solution"]["counter"], 7)
+            self.assertEqual(payload["challenge"], EXPOSURE_CHALLENGE)
+            self.assertTrue(any("Exposure of example.com" in line for line in output))
+            self.assertTrue(any("To fix: 2" in line for line in output))
+            self.assertTrue(any("Report emailed to analyst@example.test" in line for line in output))
+
+    def test_cli_prints_the_report_as_json(self):
+        with tempfile.TemporaryDirectory() as directory, mock.patch.dict(
+            "os.environ", {"MEROVEA_API_URL": "https://example.test/api"}
+        ):
+            transport = FakeTransport([(200, EXPOSURE_CHALLENGE), (200, EXPOSURE_REPORT)])
+            output = []
+            code = run(
+                ["exposure", "check", "example.com", "--json"],
+                self.client(directory, transport, output),
+                output.append,
+            )
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads(output[0]), EXPOSURE_REPORT)
+            self.assertNotIn("email", transport.requests[1]["body"])
+
+    def test_reports_a_rate_limit_as_an_agent_error(self):
+        with tempfile.TemporaryDirectory() as directory, mock.patch.dict(
+            "os.environ", {"MEROVEA_API_URL": "https://example.test/api"}
+        ):
+            transport = FakeTransport(
+                [(200, EXPOSURE_CHALLENGE), (429, {"error": "too many checks from this address"})]
+            )
+            with self.assertRaisesRegex(AgentError, "too many checks from this address"):
+                run(
+                    ["exposure", "check", "example.com"],
+                    self.client(directory, transport, []),
+                    lambda line: None,
+                )
+
+    def test_refuses_a_malformed_challenge_and_a_bad_email(self):
+        with self.assertRaisesRegex(AgentError, "challenge is malformed"):
+            solve_challenge({"parameters": None})
+        with self.assertRaisesRegex(AgentError, "unsupported spam check algorithm"):
+            solve_challenge({"parameters": {**EXPOSURE_CHALLENGE["parameters"], "algorithm": "x"}})
+        with self.assertRaisesRegex(AgentError, "email must be an address"):
+            normalize_email("not-an-address")
+        self.assertIsNone(normalize_email("   "))
+        self.assertEqual(tidy_domain("  HTTPS://Example.COM/ "), "example.com")

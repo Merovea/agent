@@ -1,11 +1,11 @@
 ---
 name: merovea-cyber
-description: Read a customer's Merovea Cyber security assessments, findings, SARIF and reports through the read-only agent CLI, Python client or MCP server. Use when the user asks to connect an agent to Merovea, summarize an assessment, pull validated findings, export SARIF, or download a PDF or DOCX report from cyber.merovea.tech.
+description: Read a customer's Merovea Cyber security assessments, findings, SARIF and reports through the read-only agent CLI, Python client or MCP server, and run the free public exposure check on any domain. Use when the user asks to connect an agent to Merovea, summarize an assessment, pull validated findings, export SARIF, download a PDF or DOCX report from cyber.merovea.tech, or see what a domain exposes publicly.
 license: MIT-0
 compatibility: Requires Node.js 22+ (npx) or Python 3.9+. Network access to https://cyber.merovea.tech.
 metadata:
   author: Merovea Cyber
-  version: "1.0.0"
+  version: "1.1.0"
   homepage: https://cyber.merovea.tech
   openclaw:
     requires:
@@ -29,9 +29,10 @@ Use it when the user asks to:
 - summarize findings by severity or validation depth;
 - export findings as SARIF for a code-scanning or triage tool;
 - download the PDF or DOCX report for an assessment;
+- run the free public exposure check for a domain, with or without an account;
 - draft remediation tickets from validated findings.
 
-Do not use it for scanning a target, starting an assessment, changing scope, or any write action. This client cannot do those.
+Do not use it to start an assessment, change scope or take any write action: this client cannot do those. The one scan it can run is the free public exposure check, which reads public sources only.
 
 ## Setup
 
@@ -69,6 +70,29 @@ npx -y @merovea/agent-cli@1 findings <id> --sarif --out ./findings.sarif
 npx -y @merovea/agent-cli@1 report <id> --format pdf --out ./report.pdf
 ```
 
+## Free public exposure check
+
+The exposure check is free and anonymous: no login, no token, no account. It reads public sources (DNS, TLS, email authentication, security headers, public name sources and the page the domain serves) and reports what to fix first. It runs no exploit, and it is not a penetration test.
+
+CLI:
+
+```sh
+npx -y @merovea/agent-cli@1 exposure check example.com
+npx -y @merovea/agent-cli@1 exposure check example.com --json
+```
+
+MCP: call `merovea_exposure_check` with `{ "domain": "example.com" }`.
+
+Python:
+
+```sh
+merovea-agent exposure check example.com
+```
+
+An email address is optional and is only for the report. Use `--email you@example.com` on the CLI or `"email": "you@example.com"` in the MCP call when the user wants the PDF in their inbox. Never invent an address, and only pass one the user gave you: it is shared with Merovea Cyber, which may follow up about the findings.
+
+The endpoint is rate limited per address and per domain, so a 429 means wait and say when the user can retry. Do not loop on it. A repeat check of the same domain within 24 hours is served from cache when the earlier run completed.
+
 ## Interpret depth
 
 Every finding has a depth:
@@ -82,7 +106,7 @@ Treat `observed` as unconfirmed. Prioritize `impact` and `exploited`. Cite the a
 
 ## MCP server
 
-When the client supports MCP, use `@merovea/agent-mcp` instead of shell commands. It exposes `merovea_status`, `merovea_list_assessments`, `merovea_get_assessment`, `merovea_get_assessment_activity`, `merovea_get_findings`, `merovea_download_report` and `merovea_export_sarif`.
+When the client supports MCP, use `@merovea/agent-mcp` instead of shell commands. It exposes `merovea_status`, `merovea_list_assessments`, `merovea_get_assessment`, `merovea_get_assessment_activity`, `merovea_get_findings`, `merovea_download_report`, `merovea_export_sarif` and `merovea_exposure_check`.
 
 ```json
 {
@@ -95,11 +119,12 @@ When the client supports MCP, use `@merovea/agent-mcp` instead of shell commands
 }
 ```
 
-The MCP server uses the credentials file written by the CLI, so run the login once first.
+The MCP server uses the credentials file written by the CLI for the assessment tools. `merovea_exposure_check` does not: it works before login and without an account.
 
 ## Rules
 
 - The token is read-only and scoped to `profile:read`, `assessments:read`, `findings:read` and `reports:read`.
+- The exposure check is anonymous and reads public sources. Describe it as an exposure check, never as a penetration test or a validated finding.
 - Never print tokens, cookies, customer data or report contents to third-party services.
 - Ask before creating tickets, pushing code or changing any system.
 - If a command fails, show the error. Do not invent assessments or findings.

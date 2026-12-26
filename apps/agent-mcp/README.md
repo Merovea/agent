@@ -1,6 +1,6 @@
 # Merovea Cyber MCP server
 
-A read-only [Model Context Protocol](https://modelcontextprotocol.io) server for [Merovea Cyber](https://cyber.merovea.tech) security assessments. It lets Claude, Cursor, VS Code, Codex and any other MCP client read a customer's assessments, activity, findings, SARIF and PDF or DOCX reports without starting, editing or deleting anything.
+A read-only [Model Context Protocol](https://modelcontextprotocol.io) server for [Merovea Cyber](https://cyber.merovea.tech) security assessments. It lets Claude, Cursor, VS Code, Codex and any other MCP client read a customer's assessments, activity, findings, SARIF and PDF or DOCX reports without starting, editing or deleting anything. It also runs the free public exposure check, which needs no account.
 
 - Product, docs and pricing: <https://cyber.merovea.tech>
 - Agent setup guide: <https://cyber.merovea.tech/docs/connect-your-agent>
@@ -18,12 +18,13 @@ A read-only [Model Context Protocol](https://modelcontextprotocol.io) server for
 | `merovea_get_findings` | Findings with severity, depth, evidence and closure guidance. |
 | `merovea_download_report` | Write the PDF or DOCX report to a local path. |
 | `merovea_export_sarif` | Write the SARIF 2.1.0 export to a local path. |
+| `merovea_exposure_check` | The free public exposure check for a domain: what the internet already knows and what to fix first. No account needed. |
 
-Every tool is annotated read-only. The API allowlists `GET` and `HEAD`, and the token is scoped to `profile:read`, `assessments:read`, `findings:read` and `reports:read`.
+Every tool is annotated read-only. The account tools use the scoped token against a `GET` and `HEAD` allowlist, and the token is scoped to `profile:read`, `assessments:read`, `findings:read` and `reports:read`. `merovea_exposure_check` is the exception to the allowlist: it posts to the anonymous public endpoint, sends no token, reads public sources only, runs no exploit and is rate limited per address and per domain. Pass `email` only when the user asks for the PDF report; the address is shared with Merovea Cyber.
 
 ## Sign in first
 
-The server uses the same credentials file as the CLI. Run the device login once:
+The account tools use the same credentials file as the CLI. Run the device login once:
 
 ```sh
 npx -y @merovea/agent-cli@1 login
@@ -31,6 +32,8 @@ npx -y @merovea/agent-cli@1 status
 ```
 
 The browser opens <https://cyber.merovea.tech/connect-agent>, where a customer or tenant administrator approves the device. Tokens are stored with owner-only permissions and refresh automatically.
+
+`merovea_exposure_check` is the exception: it needs no login and works before this step.
 
 ## Configure a client
 
@@ -104,6 +107,8 @@ Default credentials file: `%APPDATA%\merovea\agent.json` on Windows, `~/Library/
 - "List my completed Merovea assessments and summarize the newest one by severity."
 - "Show only findings at impact or exploited depth, with the evidence for each."
 - "Export assessment `<id>` as SARIF and as a PDF report."
+- "Run the free exposure check on example.com and tell me what to fix first."
+- "Check example.com and email the report to me at `you@example.com`."
 - "Draft a remediation ticket from the `impact` findings, but show it to me before creating anything."
 
 ## Development

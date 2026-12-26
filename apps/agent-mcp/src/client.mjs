@@ -2,6 +2,8 @@ import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir, platform as osPlatform } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import { runExposureCheck } from './exposure.mjs';
+
 export const DEFAULT_BASE = 'https://cyber.merovea.tech/api';
 export const CLIENT_ID = 'merovea-agent-cli';
 
@@ -153,6 +155,15 @@ export function createAgentApi(options = {}) {
     return new Uint8Array(await response.arrayBuffer());
   }
 
+  async function publicBase() {
+    const creds = await readCredentials();
+    const base =
+      creds !== null && typeof creds.baseUrl === 'string'
+        ? creds.baseUrl
+        : (env.MEROVEA_API_URL ?? DEFAULT_BASE);
+    return base.replace(/\/+$/, '');
+  }
+
   return {
     file,
     readCredentials,
@@ -170,5 +181,7 @@ export function createAgentApi(options = {}) {
     downloadReport: (id, format) =>
       getBytes(`/jobs/${encodeURIComponent(id)}/report/${format}`, 'application/octet-stream'),
     exportSarif: (id) => getBytes(`/jobs/${encodeURIComponent(id)}/findings.sarif`, 'application/sarif+json'),
+    exposureCheck: async (request) =>
+      runExposureCheck(request, { baseUrl: await publicBase(), fetchImpl }),
   };
 }

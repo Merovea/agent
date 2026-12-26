@@ -1,7 +1,7 @@
 {
   "name": "@merovea/agent-cli",
-  "version": "1.0.3",
-  "description": "Read-only CLI for connecting an agent to a Merovea Cyber account",
+  "version": "1.1.0",
+  "description": "Read-only CLI for a Merovea Cyber account, with the free public exposure check",
   "type": "module",
   "bin": {
     "merovea-agent": "./bin/merovea-agent.mjs"
@@ -37,7 +37,8 @@
     "ai-agent",
     "mcp",
     "cli",
-    "sarif"
+    "sarif",
+    "exposure-check"
   ],
   "publishConfig": {
     "access": "public"

@@ -3,6 +3,8 @@ import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, hostname as osHostname, platform as osPlatform } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import { ExposureApiError, normalizeEmail, runExposureCheck } from './exposure.mjs';
+
 export const CLIENT_ID = 'merovea-agent-cli';
 export const DEFAULT_BASE = 'https://cyber.merovea.tech/api';
 export const SCOPES = 'profile:read assessments:read findings:read reports:read';
@@ -374,6 +376,56 @@ export function createAgentCli(options = {}) {
     log(`Wrote ${out} (${bytes.byteLength} bytes)`);
   }
 
+  async function exposureCheck(positional, flags) {
+    const domain = positional[1];
+    if (domain === undefined) {
+      fail('usage: merovea-agent exposure check <domain> [--email <address>]');
+    }
+    const email = typeof flags.email === 'string' ? flags.email : undefined;
+    let result;
+    try {
+      result = await runExposureCheck(
+        { domain, ...(email === undefined ? {} : { email }) },
+        { baseUrl: baseUrl(flags['base-url']), fetchImpl },
+      );
+    } catch (error) {
+      if (error instanceof ExposureApiError) fail(error.message);
+      throw error;
+    }
+
+    if (flags.json === true) {
+      log(JSON.stringify(result, null, 2));
+      return;
+    }
+
+    const report = result.report ?? {};
+    const counts = report.counts ?? {};
+    log(`Exposure of ${report.domain ?? domain}`);
+    log(`Headline: ${String(report.headline ?? 'unknown').replace('_', ' ')}`);
+    log(
+      `To fix: ${String(counts.toFix ?? 0)}  Unverified: ${String(counts.unverified ?? 0)}  Subdomains: ${String(counts.subdomains ?? 0)}`,
+    );
+    if (report.partial === true) {
+      log('Partial: a public source did not answer, so this is not a full measurement.');
+    }
+
+    const fixFirst = Array.isArray(report.fixFirst) ? report.fixFirst : [];
+    if (fixFirst.length > 0) {
+      log('');
+      log('Fix first');
+      for (const finding of fixFirst.slice(0, 5)) {
+        const evidence =
+          finding.evidence === null || finding.evidence === undefined
+            ? ''
+            : `: ${String(finding.evidence).replace(/[\r\n]+/g, ' ')}`;
+        log(`- ${String(finding.key)}${evidence}`);
+      }
+    }
+    if (result.emailed === true && email !== undefined) {
+      log(`\nReport emailed to ${normalizeEmail(email) ?? email}.`);
+    }
+  }
+
   async function status() {
     const creds = await requireCredentials();
     const account = await me(creds);
@@ -411,6 +463,7 @@ export function createAgentCli(options = {}) {
   merovea-agent findings <id> [--json] [--min-depth observed|reproduced|impact|exploited]
   merovea-agent findings <id> --sarif [--out <path>]
   merovea-agent report <id> --format pdf|docx [--out <path>]
+  merovea-agent exposure check <domain> [--email <address>] [--json]
 
 Environment:
   MEROVEA_API_URL       API base (default ${defaultBase})
@@ -459,6 +512,12 @@ Environment:
           }
           await report(positional[0], flags);
           return 0;
+        case 'exposure':
+          if (positional[0] !== 'check' || positional[1] === undefined) {
+            fail('usage: merovea-agent exposure check <domain> [--email <address>]');
+          }
+          await exposureCheck(positional, flags);
+          return 0;
         default:
           help();
           return 0;
@@ -492,6 +551,7 @@ Environment:
     activity,
     findings,
     report,
+    exposureCheck,
     status,
     logout,
     help,

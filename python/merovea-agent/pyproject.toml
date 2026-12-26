@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "merovea-agent"
-version = "1.0.1"
-description = "Read-only Python client for Merovea Cyber assessments, findings, SARIF and reports"
+version = "1.1.0"
+description = "Read-only Python client for Merovea Cyber assessments, findings, SARIF and reports, with the free public exposure check"
 readme = "README.md"
 requires-python = ">=3.9"
 license = "LicenseRef-Proprietary"

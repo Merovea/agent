@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import platform as platform_module
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -18,6 +21,15 @@ SCOPES = "profile:read assessments:read findings:read reports:read"
 DEPTH_RANK = {"observed": 0, "reproduced": 1, "impact": 2, "exploited": 3}
 
 ACCESS_REFRESH_SKEW_SECONDS = 60
+
+EXPOSURE_DIGESTS = {
+    "PBKDF2/SHA-256": "sha256",
+    "PBKDF2/SHA-384": "sha384",
+    "PBKDF2/SHA-512": "sha512",
+}
+EXPOSURE_EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+EXPOSURE_COST_LIMIT = 2_000_000
+EXPOSURE_COUNTER_LIMIT = 1_000_000
 
 
 class AgentError(Exception):
@@ -90,6 +102,53 @@ def _decode(response: Response) -> tuple[Any, str]:
         return json.loads(text), text
     except ValueError:
         return None, text
+
+
+def tidy_domain(raw: str) -> str:
+    value = re.sub(r"^[a-z][a-z0-9+.-]*://", "", raw.strip().lower())
+    return value.rstrip("/")
+
+
+def normalize_email(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    value = raw.strip().lower()
+    if value == "":
+        return None
+    if len(value) > 254 or EXPOSURE_EMAIL_PATTERN.match(value) is None:
+        raise AgentError("email must be an address such as name@example.com")
+    return value
+
+
+def solve_challenge(challenge: dict[str, Any]) -> dict[str, Any]:
+    parameters = challenge.get("parameters") if isinstance(challenge, dict) else None
+    if not isinstance(parameters, dict):
+        raise AgentError("the spam check challenge is malformed")
+    digest = EXPOSURE_DIGESTS.get(parameters.get("algorithm"))
+    if digest is None:
+        raise AgentError(f"unsupported spam check algorithm: {parameters.get('algorithm')}")
+    cost = parameters.get("cost")
+    if not isinstance(cost, int) or isinstance(cost, bool) or not 1 <= cost <= EXPOSURE_COST_LIMIT:
+        raise AgentError("the spam check cost is out of range")
+    key_length = parameters.get("keyLength", 32)
+    if not isinstance(key_length, int) or isinstance(key_length, bool) or key_length < 16:
+        raise AgentError("the spam check key length is out of range")
+    prefix = parameters.get("keyPrefix")
+    if not isinstance(prefix, str) or re.fullmatch(r"[0-9a-fA-F]+", prefix) is None:
+        raise AgentError("the spam check challenge is missing its key prefix")
+    try:
+        nonce = bytes.fromhex(str(parameters.get("nonce")))
+        salt = bytes.fromhex(str(parameters.get("salt")))
+    except ValueError as error:
+        raise AgentError("the spam check challenge is missing its nonce or salt") from error
+
+    wanted = prefix.lower()
+    for counter in range(EXPOSURE_COUNTER_LIMIT):
+        password = nonce + counter.to_bytes(4, "big")
+        derived_key = hashlib.pbkdf2_hmac(digest, password, salt, cost, dklen=key_length).hex()
+        if derived_key.startswith(wanted):
+            return {"counter": counter, "derivedKey": derived_key}
+    raise AgentError("the spam check could not be solved")
 
 
 class AgentClient:
@@ -328,6 +387,35 @@ class AgentClient:
         if not 200 <= response.status < 300:
             raise AgentError(f"could not read SARIF: HTTP {response.status}")
         return response.body
+
+    def exposure_check(self, domain: str, email: str | None = None) -> dict[str, Any]:
+        base = self.base_url
+        challenge_response = self._send(f"{base}/captcha/challenge?purpose=exposure")
+        challenge, text = _decode(challenge_response)
+        if not 200 <= challenge_response.status < 300:
+            detail = challenge.get("error") if isinstance(challenge, dict) else None
+            raise AgentError(str(detail or text[:300] or f"HTTP {challenge_response.status}"))
+        if not isinstance(challenge, dict):
+            raise AgentError(f"unexpected response from the spam check: {text[:300]}")
+
+        target_email = normalize_email(email)
+        captcha = base64.b64encode(
+            json.dumps(
+                {"challenge": challenge, "solution": solve_challenge(challenge)}
+            ).encode("utf-8")
+        ).decode("ascii")
+        payload: dict[str, Any] = {"domain": tidy_domain(domain), "captcha": captcha}
+        if target_email is not None:
+            payload["email"] = target_email
+
+        response = self._send(f"{base}/exposure", method="POST", payload=payload)
+        result, body_text = _decode(response)
+        if not 200 <= response.status < 300:
+            detail = result.get("error") if isinstance(result, dict) else None
+            raise AgentError(str(detail or body_text[:300] or f"HTTP {response.status}"))
+        if not isinstance(result, dict):
+            raise AgentError(f"unexpected response: {body_text[:300]}")
+        return result
 
     def logout(self) -> None:
         credentials = self._load()

@@ -29,11 +29,18 @@ merovea-agent assessments activity <id> [--json]
 merovea-agent findings <id> [--json] [--min-depth observed|reproduced|impact|exploited]
 merovea-agent findings <id> --sarif [--out <path>]
 merovea-agent report <id> --format pdf|docx [--out <path>]
+merovea-agent exposure check <domain> [--email <address>] [--json]
 ```
 
-Every command is a `GET` against a route allowlist — `/auth/me`, assessments,
+Every account command is a `GET` against a route allowlist — `/auth/me`, assessments,
 scope, activity, findings, SARIF and reports. Admin, partner, test-credential
 and artifact routes are unreachable even when the token carries every scope.
+
+`exposure check` is the exception: it needs no credentials, posts to the
+anonymous public exposure endpoint, reads public sources only and runs no
+exploit. `--email` is optional and sends the PDF report; the address is shared
+with Merovea Cyber. The endpoint is rate limited per address and per domain and
+answers a 429 with when to retry.
 
 ## Related packages
 

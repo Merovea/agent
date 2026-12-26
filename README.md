@@ -2,6 +2,8 @@
 
 Read-only clients and an Agent Skill for [Merovea Cyber](https://cyber.merovea.tech) security assessments. They let Claude, Cursor, VS Code, Codex and scripts read a customer's assessments, activity, findings, SARIF and PDF or DOCX reports. Nothing here can start, edit or delete an assessment.
 
+The free public exposure check is the one scan these clients can run. It needs no account and no token, reads public sources only, and is rate limited per address and per domain.
+
 - Product, docs and pricing: <https://cyber.merovea.tech>
 - Agent setup: <https://cyber.merovea.tech/docs/connect-your-agent>
 - CLI reference: <https://cyber.merovea.tech/docs/cli>
@@ -17,6 +19,7 @@ Node.js CLI:
 ```sh
 npx -y @merovea/agent-cli@1 login
 npx -y @merovea/agent-cli@1 status
+npx -y @merovea/agent-cli@1 exposure check example.com
 ```
 
 MCP server for Claude Desktop, Cursor, VS Code or Codex:
@@ -52,7 +55,16 @@ The login opens <https://cyber.merovea.tech/connect-agent>. A customer or tenant
 
 ## Tools exposed by the MCP server
 
-`merovea_status`, `merovea_list_assessments`, `merovea_get_assessment`, `merovea_get_assessment_activity`, `merovea_get_findings`, `merovea_download_report` and `merovea_export_sarif`. Every tool is annotated read-only.
+`merovea_status`, `merovea_list_assessments`, `merovea_get_assessment`, `merovea_get_assessment_activity`, `merovea_get_findings`, `merovea_download_report`, `merovea_export_sarif` and `merovea_exposure_check`. Every tool is annotated read-only. The account tools are `GET` and `HEAD` only; `merovea_exposure_check` posts to the anonymous public endpoint and needs no token.
+
+## Free exposure check
+
+```sh
+npx -y @merovea/agent-cli@1 exposure check example.com
+npx -y @merovea/agent-cli@1 exposure check example.com --email you@example.com --json
+```
+
+The check returns a headline, counts and what to fix first, and the CLI prints the summary or the full JSON. The email address is optional: it sends the PDF report and is shared with Merovea Cyber. The API keeps its own limits — three checks a minute and twelve an hour per address, six an hour per domain, three emailed reports an hour per address and one report per recipient every ten minutes — and answers 429 when a limit is reached.
 
 ## Tests
 

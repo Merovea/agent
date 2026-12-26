@@ -24,6 +24,11 @@ function fakeApi(overrides = {}) {
     ],
     downloadReport: async () => new Uint8Array([37, 80, 68, 70]),
     exportSarif: async () => new TextEncoder().encode('{"version":"2.1.0"}'),
+    exposureCheck: async ({ domain, email }) => ({
+      report: { domain, headline: 'to_fix' },
+      emailed: email !== undefined,
+      subdomains: Array.from({ length: 120 }, (_, index) => `s${index}.${domain}`),
+    }),
     ...overrides,
   };
 }
@@ -60,6 +65,7 @@ test('tools/list exposes only protocol fields and every tool has a schema', () =
       'merovea_get_findings',
       'merovea_download_report',
       'merovea_export_sarif',
+      'merovea_exposure_check',
     ],
   );
 });
@@ -183,4 +189,51 @@ test('the stdio server answers a real client over a fixture API', async () => {
   ]);
   assert.deepEqual(requests, ['GET /jobs']);
   assert.match(child.spawnargs.join(' '), /merovea-agent-mcp\.mjs/);
+});
+
+test('the exposure check forwards the domain and bounds the subdomain list', async () => {
+  const calls = [];
+  const server = createMcpServer({
+    api: fakeApi({
+      exposureCheck: async (request) => {
+        calls.push(request);
+        return {
+          report: { domain: 'example.com', headline: 'to_fix' },
+          emailed: request.email !== undefined,
+          subdomains: Array.from({ length: 120 }, (_, index) => `s${index}.example.com`),
+        };
+      },
+    }),
+  });
+
+  const response = await call(server, 'merovea_exposure_check', {
+    domain: 'example.com',
+    email: 'analyst@example.test',
+  });
+  const result = JSON.parse(response.result.content[0].text);
+
+  assert.deepEqual(calls, [{ domain: 'example.com', email: 'analyst@example.test' }]);
+  assert.equal(result.emailed, true);
+  assert.equal(result.subdomains.length, 100);
+  assert.equal(result.subdomainCount, 120);
+  assert.equal(result.report.headline, 'to_fix');
+});
+
+test('the exposure check requires a domain and reports a rate limit as a tool error', async () => {
+  const server = createMcpServer({
+    api: fakeApi({
+      exposureCheck: async () => {
+        throw new Error('too many checks from this address; try again in an hour');
+      },
+    }),
+    log: () => undefined,
+  });
+
+  const missing = await call(server, 'merovea_exposure_check');
+  assert.equal(missing.result.isError, true);
+  assert.match(missing.result.content[0].text, /requires the string argument "domain"/);
+
+  const limited = await call(server, 'merovea_exposure_check', { domain: 'example.com' });
+  assert.equal(limited.result.isError, true);
+  assert.match(limited.result.content[0].text, /too many checks from this address/);
 });

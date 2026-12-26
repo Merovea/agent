@@ -4,6 +4,8 @@ Read-only Python client that connects an agent or a script to a [Merovea Cyber](
 
 A signed-in customer approves a device in the browser. The package stores a scoped access token and a rotating refresh token in the user profile, then exposes the same read-only API as the console: assessments, activity, findings, SARIF and reports. Nothing in Merovea can be started, stopped, edited or deleted with this token.
 
+It also runs the free public exposure check, which needs no account: it reads public sources only, runs no exploit and is rate limited per address and per domain.
+
 - Product and docs: <https://cyber.merovea.tech>
 - Agent setup guide: <https://cyber.merovea.tech/docs/connect-your-agent>
 - CLI reference: <https://cyber.merovea.tech/docs/cli>

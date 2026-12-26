@@ -2,19 +2,19 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.warsang/merovea-agent",
   "title": "Merovea Cyber",
-  "description": "Read-only MCP server for Merovea Cyber assessments, findings, SARIF and reports.",
+  "description": "Read-only MCP server for Merovea Cyber assessments, findings, SARIF and reports, plus the free public exposure check.",
   "repository": {
     "url": "https://github.com/warsang/merovea-agent",
     "source": "github",
     "subfolder": "apps/agent-mcp"
   },
-  "version": "1.0.1",
+  "version": "1.1.0",
   "websiteUrl": "https://cyber.merovea.tech",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@merovea/agent-mcp",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "transport": {
         "type": "stdio"
       },

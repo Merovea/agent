@@ -5,9 +5,10 @@ import { resolve, sep } from 'node:path';
 import { createAgentApi, AgentApiError } from './client.mjs';
 
 export const SERVER_NAME = 'merovea-agent-mcp';
-export const SERVER_VERSION = '1.0.0';
+export const SERVER_VERSION = '1.1.0';
 export const PROTOCOL_VERSION = '2025-06-18';
 export const DEPTH_RANK = { observed: 0, reproduced: 1, impact: 2, exploited: 3 };
+export const SUBDOMAIN_LIMIT = 100;
 
 export function outputPath(baseDir, target) {
   const base = resolve(baseDir);
@@ -21,11 +22,14 @@ export function outputPath(baseDir, target) {
 const INSTRUCTIONS = [
   'Read-only access to Merovea Cyber assessments.',
   'Run `npx -y @merovea/agent-cli@1 login` once before using these tools.',
+  'merovea_exposure_check is the free public exposure check: it needs no login, reads only public sources and is rate limited.',
   'Treat depth "observed" as a lead and "impact" or "exploited" as validated impact.',
   'Cite the assessment id and finding tracking id. Ask before creating tickets or changing systems.',
 ].join(' ');
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
+const PUBLIC_CHECK = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 
 const ID_SCHEMA = { type: 'string', minLength: 1, description: 'Assessment id.' };
 
@@ -155,6 +159,39 @@ export const TOOLS = [
       const path = outputPath(context.outputDir, args.out ?? `${args.id}.sarif`);
       await writeFile(path, bytes);
       return { path, bytes: bytes.byteLength };
+    },
+  },
+  {
+    name: 'merovea_exposure_check',
+    title: 'Free public exposure check',
+    description:
+      'Run the free public exposure check on a domain: DNS, TLS, email authentication, security headers, public name sources and the page the domain serves, each with what to fix first. It is anonymous, so no login is needed, it reads public sources only and it runs no exploit. The check is rate limited: when it returns 429, say when the user can retry instead of calling it again.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        domain: {
+          type: 'string',
+          minLength: 1,
+          description: 'Domain such as example.com, without a path, port or wildcard.',
+        },
+        email: {
+          type: 'string',
+          description:
+            'Optional. Send the PDF report to this address. The address is shared with Merovea Cyber.',
+        },
+      },
+      required: ['domain'],
+      additionalProperties: false,
+    },
+    annotations: PUBLIC_CHECK,
+    handler: async (api, args) => {
+      const result = await api.exposureCheck({ domain: args.domain, email: args.email });
+      const subdomains = Array.isArray(result.subdomains) ? result.subdomains : [];
+      return {
+        ...result,
+        subdomains: subdomains.slice(0, SUBDOMAIN_LIMIT),
+        subdomainCount: subdomains.length,
+      };
     },
   },
 ];
