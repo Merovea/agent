@@ -5,7 +5,7 @@ A read-only [Model Context Protocol](https://modelcontextprotocol.io) server for
 - Product, docs and pricing: <https://cyber.merovea.tech>
 - Agent setup guide: <https://cyber.merovea.tech/docs/connect-your-agent>
 - CLI and Python client: [`@merovea/agent-cli`](https://www.npmjs.com/package/@merovea/agent-cli), [`merovea-agent`](https://pypi.org/project/merovea-agent/)
-- Source: <https://github.com/warsang/merovea-agent/tree/main/apps/agent-mcp>
+- Source: <https://github.com/Merovea/agent/tree/main/apps/agent-mcp>
 
 ## Tools
 

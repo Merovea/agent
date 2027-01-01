@@ -21,11 +21,11 @@
   "homepage": "https://cyber.merovea.tech",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/warsang/merovea-agent.git",
+    "url": "git+https://github.com/Merovea/agent.git",
     "directory": "apps/agent-mcp"
   },
   "bugs": {
-    "url": "https://github.com/warsang/merovea-agent/issues"
+    "url": "https://github.com/Merovea/agent/issues"
   },
   "author": "Merovea Cyber <support@merovea.tech> (https://cyber.merovea.tech)",
   "keywords": [

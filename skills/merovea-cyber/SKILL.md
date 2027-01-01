@@ -138,4 +138,4 @@ The MCP server uses the credentials file written by the CLI for the assessment t
 - npm CLI: <https://www.npmjs.com/package/@merovea/agent-cli>
 - npm MCP server: <https://www.npmjs.com/package/@merovea/agent-mcp>
 - PyPI: <https://pypi.org/project/merovea-agent/>
-- Source: <https://github.com/warsang/merovea-agent>
+- Source: <https://github.com/Merovea/agent>

@@ -4,7 +4,7 @@
   "title": "Merovea Cyber",
   "description": "Read-only Merovea Cyber assessments, findings, SARIF and reports, plus the free exposure check.",
   "repository": {
-    "url": "https://github.com/warsang/merovea-agent",
+    "url": "https://github.com/Merovea/agent",
     "source": "github",
     "subfolder": "apps/agent-mcp"
   },

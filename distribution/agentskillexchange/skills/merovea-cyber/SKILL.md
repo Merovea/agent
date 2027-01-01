@@ -5,7 +5,7 @@ description: "Read a customer's Merovea Cyber security assessments, findings, SA
 category: "Security & Verification"
 framework: "MCP"
 verification: listed
-source: "https://github.com/warsang/merovea-agent/tree/main/skills/merovea-cyber"
+source: "https://github.com/Merovea/agent/tree/main/skills/merovea-cyber"
 ---
 
 # Merovea Cyber

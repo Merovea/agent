@@ -9,7 +9,7 @@ the PR when the guide asks for it.
 File: `docs/security.md`
 
 ```markdown
-- [Merovea Cyber](https://github.com/warsang/merovea-agent/tree/main/apps/agent-mcp): Read-only MCP server for Merovea Cyber assessments, findings, SARIF and reports. Install: `npx -y @merovea/agent-mcp`.
+- [Merovea Cyber](https://github.com/Merovea/agent/tree/main/apps/agent-mcp): Read-only MCP server for Merovea Cyber assessments, findings, SARIF and reports. Install: `npx -y @merovea/agent-mcp`.
 ```
 
 ## MobinX/awesome-mcp-list
@@ -17,7 +17,7 @@ File: `docs/security.md`
 File: `README.md`, security section. Three spaces after the dash.
 
 ```markdown
--   **[warsang/merovea-agent](https://github.com/warsang/merovea-agent)** [![GitHub stars](https://img.shields.io/github/stars/warsang/merovea-agent?style=social)](https://github.com/warsang/merovea-agent): Read-only MCP server for Merovea Cyber assessments, findings, SARIF and reports.
+-   **[warsang/merovea-agent](https://github.com/Merovea/agent)** [![GitHub stars](https://img.shields.io/github/stars/warsang/merovea-agent?style=social)](https://github.com/Merovea/agent): Read-only MCP server for Merovea Cyber assessments, findings, SARIF and reports.
 ```
 
 ## toolsdk-ai/toolsdk-mcp-registry
@@ -30,7 +30,7 @@ File: `packages/security/merovea-cyber.json`
   "runtime": "node",
   "packageName": "@merovea/agent-mcp",
   "description": "Read-only MCP server for Merovea Cyber assessments, findings, SARIF and reports.",
-  "url": "https://github.com/warsang/merovea-agent/tree/main/apps/agent-mcp",
+  "url": "https://github.com/Merovea/agent/tree/main/apps/agent-mcp",
   "license": "UNLICENSED",
   "env": {}
 }
@@ -55,14 +55,14 @@ File: `data/servers.json`, insert mid-array, then run `npm run validate`, `npm r
 ```json
 {
   "name": "Merovea Cyber",
-  "url": "https://github.com/warsang/merovea-agent/tree/main/apps/agent-mcp",
+  "url": "https://github.com/Merovea/agent/tree/main/apps/agent-mcp",
   "description": "Read-only MCP server for Merovea Cyber assessments, findings, SARIF and reports.",
   "category": "security",
   "language": "TypeScript",
   "provider": "Merovea Cyber",
   "tags": ["security", "pentest", "vulnerability", "sarif"],
   "official": false,
-  "repository": "https://github.com/warsang/merovea-agent",
+  "repository": "https://github.com/Merovea/agent",
   "license": "UNLICENSED",
   "pricing": "free",
   "transport": ["stdio"],
@@ -77,7 +77,7 @@ File: `data/servers.json`, insert mid-array, then run `npm run validate`, `npm r
 Blocked on a Glama listing and a backlink. File: `README.md`, security section.
 
 ```markdown
-- [warsang/merovea-agent](https://github.com/warsang/merovea-agent) [![warsang/merovea-agent MCP server](https://glama.ai/mcp/servers/warsang/merovea-agent/badges/score.svg)](https://glama.ai/mcp/servers/warsang/merovea-agent) 🐍 ☁️ - Read-only MCP server for Merovea Cyber assessments, findings, SARIF and reports.
+- [warsang/merovea-agent](https://github.com/Merovea/agent) [![warsang/merovea-agent MCP server](https://glama.ai/mcp/servers/warsang/merovea-agent/badges/score.svg)](https://glama.ai/mcp/servers/warsang/merovea-agent) 🐍 ☁️ - Read-only MCP server for Merovea Cyber assessments, findings, SARIF and reports.
 ```
 
 ## stacklok/toolhive-catalog

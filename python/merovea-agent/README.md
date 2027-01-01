@@ -11,7 +11,7 @@ It also runs the free public exposure check, which needs no account: it reads pu
 - CLI reference: <https://cyber.merovea.tech/docs/cli>
 - Node client: [`@merovea/agent-cli`](https://www.npmjs.com/package/@merovea/agent-cli)
 - MCP server: [`@merovea/agent-mcp`](https://www.npmjs.com/package/@merovea/agent-mcp)
-- Source: <https://github.com/warsang/merovea-agent/tree/main/python/merovea-agent>
+- Source: <https://github.com/Merovea/agent/tree/main/python/merovea-agent>
 
 ## Install
 

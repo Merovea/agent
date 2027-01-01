@@ -6,7 +6,7 @@ This directory holds the submission kit for the Merovea Cyber agent surface:
 - npm MCP server: `@merovea/agent-mcp`
 - PyPI client: `merovea-agent`
 - Agent Skill: `skills/merovea-cyber/SKILL.md`
-- Public source for the clients: <https://github.com/warsang/merovea-agent>
+- Public source for the clients: <https://github.com/Merovea/agent>
 - Canonical site: <https://cyber.merovea.tech>
 
 Every listing points at the canonical site, the public repository and the install command. Keep the descriptions identical across directories so search results agree.

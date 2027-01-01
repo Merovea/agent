@@ -33,8 +33,8 @@ dependencies = []
 Homepage = "https://cyber.merovea.tech"
 Documentation = "https://cyber.merovea.tech/docs/cli"
 AgentSetup = "https://cyber.merovea.tech/docs/connect-your-agent"
-Source = "https://github.com/warsang/merovea-agent/tree/main/python/merovea-agent"
-Issues = "https://github.com/warsang/merovea-agent/issues"
+Source = "https://github.com/Merovea/agent/tree/main/python/merovea-agent"
+Issues = "https://github.com/Merovea/agent/issues"
 
 [project.scripts]
 merovea-agent = "merovea_agent.cli:main"

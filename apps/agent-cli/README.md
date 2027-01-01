@@ -53,4 +53,4 @@ answers a 429 with when to retry.
 - CLI reference:
   [cyber.merovea.tech/docs/cli](https://cyber.merovea.tech/docs/cli)
 - Public source:
-  [github.com/warsang/merovea-agent](https://github.com/warsang/merovea-agent)
+  [github.com/Merovea/agent](https://github.com/Merovea/agent)
