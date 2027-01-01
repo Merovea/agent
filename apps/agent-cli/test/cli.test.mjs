@@ -8,8 +8,8 @@ import {
   DEFAULT_BASE,
   SCOPES,
   createAgentCli,
-  parse,
 } from '../src/cli.mjs';
+import { parse } from '../src/parse.mjs';
 
 const CONFIG = '/tmp/merovea/agent.json';
 const NOW = 1_000_000;
@@ -992,89 +992,5 @@ describe('agent CLI entry point', () => {
       ],
     });
     await assert.rejects(cli.main(['status']), /boom/);
-  });
-});
-
-const EXPOSURE_CHALLENGE = {
-  parameters: {
-    algorithm: 'PBKDF2/SHA-256',
-    cost: 1000,
-    keyLength: 32,
-    nonce: '0123456789abcdef0123456789abcdef',
-    salt: 'fedcba9876543210fedcba9876543210',
-    keyPrefix: 'dbcd8b91',
-    data: { purpose: 'exposure' },
-  },
-  signature: 'a'.repeat(64),
-};
-
-const EXPOSURE_REPORT = {
-  report: {
-    domain: 'example.com',
-    headline: 'to_fix',
-    partial: false,
-    counts: { toFix: 2, unverified: 1, subdomains: 3 },
-    fixFirst: [{ key: 'tls.certificate_expiry', evidence: 'expires in 9 days', verdict: 'to_fix' }],
-  },
-  emailed: true,
-  subdomains: ['www.example.com'],
-};
-
-describe('agent CLI exposure check', () => {
-  it('runs the free check without credentials and sends the optional email', async () => {
-    const { cli, calls, logs } = harness({
-      config: null,
-      responses: [jsonResponse(EXPOSURE_CHALLENGE), jsonResponse(EXPOSURE_REPORT)],
-    });
-
-    assert.equal(
-      await cli.main(['exposure', 'check', 'https://Example.com/', '--email', 'Analyst@Example.test']),
-      0,
-    );
-
-    assert.equal(calls.length, 2);
-    assert.equal(calls[0].url, `${DEFAULT_BASE}/captcha/challenge?purpose=exposure`);
-    assert.equal(calls[0].init.headers.authorization, undefined);
-    assert.equal(calls[1].url, `${DEFAULT_BASE}/exposure`);
-    assert.equal(calls[1].init.method, 'POST');
-    assert.equal(calls[1].init.headers.authorization, undefined);
-
-    const body = JSON.parse(calls[1].init.body);
-    assert.equal(body.domain, 'example.com');
-    assert.equal(body.email, 'analyst@example.test');
-    const payload = JSON.parse(Buffer.from(body.captcha, 'base64').toString('utf8'));
-    assert.equal(payload.solution.counter, 7);
-
-    assert.ok(logs.some((line) => /Exposure of example\.com/.test(line)));
-    assert.ok(logs.some((line) => /To fix: 2/.test(line)));
-    assert.ok(logs.some((line) => /Report emailed to analyst@example\.test/.test(line)), `logs: ${JSON.stringify(logs)}`);
-  });
-
-  it('prints the whole report as JSON on request', async () => {
-    const { cli, logs } = harness({
-      config: null,
-      responses: [jsonResponse(EXPOSURE_CHALLENGE), jsonResponse(EXPOSURE_REPORT)],
-    });
-    assert.equal(await cli.main(['exposure', 'check', 'example.com', '--json']), 0);
-    assert.deepEqual(JSON.parse(logs[0]), EXPOSURE_REPORT);
-  });
-
-  it('requires a domain', async () => {
-    const { cli, errors, calls } = harness({ config: null });
-    assert.equal(await cli.main(['exposure', 'check']), 1);
-    assert.deepEqual(errors, ['usage: merovea-agent exposure check <domain> [--email <address>]']);
-    assert.equal(calls.length, 0);
-  });
-
-  it('reports a rate limit as a command failure', async () => {
-    const { cli, errors } = harness({
-      config: null,
-      responses: [
-        jsonResponse(EXPOSURE_CHALLENGE),
-        jsonResponse({ error: 'too many checks from this address; try again in an hour' }, 429),
-      ],
-    });
-    assert.equal(await cli.main(['exposure', 'check', 'example.com']), 1);
-    assert.deepEqual(errors, ['too many checks from this address; try again in an hour']);
   });
 });

@@ -30,6 +30,7 @@ EXPOSURE_DIGESTS = {
 EXPOSURE_EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 EXPOSURE_COST_LIMIT = 2_000_000
 EXPOSURE_COUNTER_LIMIT = 1_000_000
+EXPOSURE_SOLVE_TIMEOUT_SECONDS = 30.0
 
 
 class AgentError(Exception):
@@ -120,7 +121,12 @@ def normalize_email(raw: str | None) -> str | None:
     return value
 
 
-def solve_challenge(challenge: dict[str, Any]) -> dict[str, Any]:
+def solve_challenge(
+    challenge: dict[str, Any],
+    *,
+    now: Callable[[], float] = time.monotonic,
+    timeout_seconds: float = EXPOSURE_SOLVE_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
     parameters = challenge.get("parameters") if isinstance(challenge, dict) else None
     if not isinstance(parameters, dict):
         raise AgentError("the spam check challenge is malformed")
@@ -134,7 +140,11 @@ def solve_challenge(challenge: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(key_length, int) or isinstance(key_length, bool) or key_length < 16:
         raise AgentError("the spam check key length is out of range")
     prefix = parameters.get("keyPrefix")
-    if not isinstance(prefix, str) or re.fullmatch(r"[0-9a-fA-F]+", prefix) is None:
+    if (
+        not isinstance(prefix, str)
+        or re.fullmatch(r"[0-9a-fA-F]+", prefix) is None
+        or len(prefix) > key_length * 2
+    ):
         raise AgentError("the spam check challenge is missing its key prefix")
     try:
         nonce = bytes.fromhex(str(parameters.get("nonce")))
@@ -143,11 +153,14 @@ def solve_challenge(challenge: dict[str, Any]) -> dict[str, Any]:
         raise AgentError("the spam check challenge is missing its nonce or salt") from error
 
     wanted = prefix.lower()
+    deadline = now() + timeout_seconds
     for counter in range(EXPOSURE_COUNTER_LIMIT):
         password = nonce + counter.to_bytes(4, "big")
         derived_key = hashlib.pbkdf2_hmac(digest, password, salt, cost, dklen=key_length).hex()
         if derived_key.startswith(wanted):
             return {"counter": counter, "derivedKey": derived_key}
+        if now() > deadline:
+            raise AgentError("the spam check took too long; try again")
     raise AgentError("the spam check could not be solved")
 
 

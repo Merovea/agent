@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { Readable } from 'node:stream';
 
-import { TOOLS, createServer as createMcpServer, toolList } from '../src/server.mjs';
+import { TOOLS, createServer as createMcpServer, runStdio, toolList } from '../src/server.mjs';
 
 function fakeApi(overrides = {}) {
   return {
@@ -85,6 +86,11 @@ test('tools/call validates required arguments', async () => {
   const response = await call(server, 'merovea_get_assessment');
   assert.equal(response.result.isError, true);
   assert.match(response.result.content[0].text, /requires the string argument "id"/);
+  const empty = await call(server, 'merovea_get_assessment', { id: '' });
+  assert.equal(empty.result.isError, true);
+  const unknown = await call(server, 'merovea_missing');
+  assert.equal(unknown.result.isError, true);
+  assert.match(unknown.result.content[0].text, /unknown tool/);
 });
 
 test('tools/call filters findings by minimum depth', async () => {
@@ -130,6 +136,106 @@ test('tools/call turns a session error into an MCP tool error', async () => {
   const response = await call(server, 'merovea_status');
   assert.equal(response.result.isError, true);
   assert.match(response.result.content[0].text, /not connected/);
+});
+
+test('tools/call filters or returns all findings and assessments', async () => {
+  const server = createMcpServer({ api: fakeApi() });
+  const all = await call(server, 'merovea_get_findings', { id: 'a-1' });
+  assert.equal(JSON.parse(all.result.content[0].text).length, 2);
+  const running = await call(server, 'merovea_list_assessments', { status: 'running' });
+  assert.deepEqual(JSON.parse(running.result.content[0].text), [{ id: 'a-2', status: 'running' }]);
+  const everything = await call(server, 'merovea_list_assessments');
+  assert.equal(JSON.parse(everything.result.content[0].text).length, 2);
+  const status = await call(server, 'merovea_status');
+  assert.match(status.result.content[0].text, /analyst@example\.test/);
+  const assessment = await call(server, 'merovea_get_assessment', { id: 'a-1' });
+  assert.equal(JSON.parse(assessment.result.content[0].text).id, 'a-1');
+  const activity = await call(server, 'merovea_get_assessment_activity', { id: 'a-1' });
+  assert.equal(JSON.parse(activity.result.content[0].text).entries[0].message, 'a-1');
+});
+
+test('report downloads use default names and formats', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'merovea-output-default-'));
+  const server = createMcpServer({ api: fakeApi(), outputDir: directory });
+  const report = await call(server, 'merovea_download_report', { id: 'a-1' });
+  assert.equal(JSON.parse(report.result.content[0].text).path, join(directory, 'a-1.pdf'));
+  const docx = await call(server, 'merovea_download_report', { id: 'a-1', format: 'docx' });
+  assert.equal(JSON.parse(docx.result.content[0].text).format, 'docx');
+  const sarif = await call(server, 'merovea_export_sarif', { id: 'a-1' });
+  assert.equal(JSON.parse(sarif.result.content[0].text).path, join(directory, 'a-1.sarif'));
+  await readFile(join(directory, 'a-1.sarif'));
+  await readFile(join(directory, 'a-1.docx'));
+});
+
+test('invalid JSON-RPC envelopes and non-Error failures are reported', async () => {
+  const logged = [];
+  const server = createMcpServer({
+    api: fakeApi({
+      getStatus: async () => {
+        throw 'plain failure';
+      },
+    }),
+    log: (line) => logged.push(line),
+  });
+  assert.deepEqual(await server.handle(null), {
+    jsonrpc: '2.0',
+    id: null,
+    error: { code: -32600, message: 'invalid request' },
+  });
+  assert.deepEqual(await server.handle([]), {
+    jsonrpc: '2.0',
+    id: null,
+    error: { code: -32600, message: 'invalid request' },
+  });
+  assert.deepEqual(await server.handle({ jsonrpc: '2.0', id: 7 }), {
+    jsonrpc: '2.0',
+    id: 7,
+    error: { code: -32600, message: 'invalid request' },
+  });
+  assert.deepEqual(
+    await server.handle({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: {} }),
+    {
+      jsonrpc: '2.0',
+      id: 8,
+      error: { code: -32602, message: 'tools/call requires a tool name' },
+    },
+  );
+  assert.deepEqual(await server.handle({ jsonrpc: '2.0', id: 9, method: 'ping' }), {
+    jsonrpc: '2.0',
+    id: 9,
+    result: {},
+  });
+  const failed = await server.handle({
+    jsonrpc: '2.0',
+    id: 10,
+    method: 'tools/call',
+    params: { name: 'merovea_status', arguments: null },
+  });
+  assert.equal(failed.result.isError, true);
+  assert.equal(failed.result.content[0].text, 'plain failure');
+  assert.match(logged[0], /merovea_status: plain failure/);
+});
+
+test('stdio skips blanks, reports parse errors and ignores notifications', async () => {
+  const chunks = [];
+  await runStdio({
+    api: fakeApi(),
+    input: Readable.from([
+      '\n',
+      '{not json}\n',
+      `${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`,
+      `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' })}\n`,
+    ]),
+    output: {
+      write: (chunk) => {
+        chunks.push(chunk);
+      },
+    },
+  });
+  const responses = chunks.map((chunk) => JSON.parse(chunk));
+  assert.equal(responses.length, 2);
+  assert.equal(responses[0].error.code, -32700);
+  assert.deepEqual(responses[1], { jsonrpc: '2.0', id: 1, result: {} });
 });
 
 test('the stdio server answers a real client over a fixture API', async () => {
