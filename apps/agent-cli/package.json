@@ -11,7 +11,7 @@
     "src"
   ],
   "scripts": {
-    "test": "node --test test/cli.test.mjs test/merovea-agent.test.mjs"
+    "test": "node --test test/cli.test.mjs test/exposure.test.mjs test/merovea-agent.test.mjs"
   },
   "engines": {
     "node": ">=20"

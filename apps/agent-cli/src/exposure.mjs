@@ -15,6 +15,8 @@ const CHECK_TIMEOUT_MS = 120_000;
 const COUNTER_LIMIT = 1_000_000;
 const COST_LIMIT = 2_000_000;
 
+export const PUBLIC_ROUTES = ['/captcha/challenge', '/exposure'];
+
 export class ExposureApiError extends Error {
   constructor(message, status) {
     super(message);
@@ -55,7 +57,11 @@ function readParameters(challenge) {
   if (typeof parameters.nonce !== 'string' || typeof parameters.salt !== 'string') {
     throw new ExposureApiError('the spam check challenge is missing its nonce or salt', 502);
   }
-  if (typeof parameters.keyPrefix !== 'string' || !/^[0-9a-fA-F]+$/.test(parameters.keyPrefix)) {
+  if (
+    typeof parameters.keyPrefix !== 'string' ||
+    !/^[0-9a-fA-F]+$/.test(parameters.keyPrefix) ||
+    parameters.keyPrefix.length > keyLength * 2
+  ) {
     throw new ExposureApiError('the spam check challenge is missing its key prefix', 502);
   }
   return {
@@ -68,14 +74,6 @@ function readParameters(challenge) {
   };
 }
 
-/**
- * Solve the proof-of-work challenge the API issues for anonymous callers.
- *
- * The counter is appended to the nonce as a big-endian uint32, and the derived
- * key must start with the signed prefix. The API verifies the solution and
- * bounds how many challenges one address may ask for, so this is a cost gate,
- * not a bypass: every rate limit on the endpoint still applies.
- */
 export async function solveChallenge(challenge, options = {}) {
   const now = options.now ?? Date.now;
   const timeoutMs = options.timeoutMs ?? SOLVE_TIMEOUT_MS;
@@ -114,7 +112,7 @@ async function readJson(response) {
 async function fetchCaptcha(baseUrl, fetchImpl, signal) {
   const response = await fetchImpl(`${baseUrl}/captcha/challenge?purpose=exposure`, {
     headers: { accept: 'application/json' },
-    signal,
+    signal: signal ?? AbortSignal.timeout(CHECK_TIMEOUT_MS),
   });
   const { body, text } = await readJson(response);
   if (!response.ok || body === null) throw failure(body, text, response.status);

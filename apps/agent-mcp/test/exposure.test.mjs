@@ -9,9 +9,6 @@ import {
   tidyDomain,
 } from '../src/exposure.mjs';
 
-// The prefix is the first four bytes of the PBKDF2 key for counter 7, checked
-// against the reference solver. It pins the password layout: nonce bytes
-// followed by the counter as a big-endian uint32.
 const CHALLENGE = {
   parameters: {
     algorithm: 'PBKDF2/SHA-256',
@@ -74,6 +71,9 @@ test('refuses a challenge with an unsupported algorithm or an absurd cost', asyn
   const cost = { parameters: { ...CHALLENGE.parameters, cost: 5_000_000 } };
   await assert.rejects(solveChallenge(cost), /cost is out of range/);
 
+  const prefix = { parameters: { ...CHALLENGE.parameters, keyPrefix: 'a'.repeat(65) } };
+  await assert.rejects(solveChallenge(prefix), /key prefix/);
+
   await assert.rejects(solveChallenge({}), /challenge is malformed/);
 });
 
@@ -103,6 +103,7 @@ test('checks a domain anonymously and returns the report', async () => {
   assert.equal(calls.length, 2);
   assert.equal(calls[0].url, 'https://api.test/captcha/challenge?purpose=exposure');
   assert.equal(calls[0].options.method, undefined);
+  assert.ok(calls[0].options.signal instanceof AbortSignal);
   assert.equal(calls[1].url, 'https://api.test/exposure');
   assert.equal(calls[1].options.method, 'POST');
   assert.equal(calls[1].options.headers.authorization, undefined);
